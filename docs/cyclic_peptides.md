@@ -74,7 +74,7 @@ pip install .
     {
       "chain_id": "B",
       "start_residue_index": 1,
-      "end_residue_index": 16
+      "end_residue_index": 14
     }
   ]
 }
@@ -84,51 +84,57 @@ If an explicit config has only cross-chain closures where standard linear RPE
 should be preserved while retaining polymer–polymer bonds, supply an empty
 `cycles` list with `"empty_interval_reason": "cross_chain_native_RPE_by_policy"`.
 
-## Worked Example: PDB 9CDZ (MDM2 + 16-aa Cyclic Peptide)
+## Worked Example: PDB 9CDU (Rhombotarget A + 14-aa Cyclic Peptide)
 
-[`examples/cyclic/9cdz_mdm2_cyclic_peptide.json`](../examples/cyclic/9cdz_mdm2_cyclic_peptide.json)
+[`examples/cyclic/9cdu_rhombotarget_cyclic_peptide.json`](../examples/cyclic/9cdu_rhombotarget_cyclic_peptide.json)
 is a minimal, self-contained AlphaFold 3 JSON for
-[PDB 9CDZ](https://www.rcsb.org/structure/9CDZ) (1.72 Å X-ray structure of
-human MDM2 bound to a 16-residue all-standard head-to-tail backbone-cyclized
-peptide `GLIDGTEGTDFESMWR`, with experimental `B:1 N`–`B:16 C` amide bond length
-1.387 Å). It uses single-sequence placeholder MSAs so it can be run directly
-with `--norun_data_pipeline` (for best accuracy, remove the placeholder MSA
-fields and run the data pipeline with `--db_dir=...`).
+[PDB 9CDU](https://www.rcsb.org/structure/9CDU) (2.61 Å X-ray structure of
+Rhombotarget A chain `A`, 465 aa, bound to a 14-residue all-standard
+head-to-tail backbone-cyclized peptide `KLFGPDPYLPENVQ` chain `B`, with
+experimental `B:1 N`–`B:14 C` amide bond length 1.350 Å — no custom `userCCD`
+needed). It uses single-sequence placeholder MSAs so it can be run directly
+with `--norun_data_pipeline`; for full-accuracy prediction, remove the
+placeholder MSA fields and run the data pipeline with `--db_dir=...`.
 
 ```bash
-# Recommended: auto-derive B:1..16 cyclic RPE + polymer-polymer bond from bondedAtomPairs
-intellifold predict examples/cyclic/9cdz_mdm2_cyclic_peptide.json \
+# Recommended: auto-derive B:1..14 cyclic RPE + polymer-polymer bond from bondedAtomPairs
+intellifold predict examples/cyclic/9cdu_rhombotarget_cyclic_peptide.json \
   --cyclic \
   --model-dir model_v2 \
-  --output-dir out_9cdz_cyclic \
+  --output-dir out_9cdu_cyclic \
   -- --norun_data_pipeline
 
 # Equivalent explicit cycle config override:
-intellifold predict examples/cyclic/9cdz_mdm2_cyclic_peptide.json \
+intellifold predict examples/cyclic/9cdu_rhombotarget_cyclic_peptide.json \
   --cyclic-config examples/cyclic/cycle_config.json \
   --model-dir model_v2 \
-  --output-dir out_9cdz_cyclic \
+  --output-dir out_9cdu_cyclic \
   -- --norun_data_pipeline
 
-# Optional: also atomize B:1 (GLY) and B:16 (ARG) bond endpoints:
-intellifold predict examples/cyclic/9cdz_mdm2_cyclic_peptide.json \
+# Optional: also atomize B:1 (LYS) and B:14 (GLN) bond endpoints:
+intellifold predict examples/cyclic/9cdu_rhombotarget_cyclic_peptide.json \
   --cyclic \
   --atomize-bonded-residues \
   --model-dir model_v2 \
-  --output-dir out_9cdz_cyclic_atomized \
+  --output-dir out_9cdu_cyclic_atomized \
   -- --norun_data_pipeline
 ```
 
-Observed feature-pipeline behavior on `9cdz_mdm2_cyclic_peptide.json`:
+Observed feature-pipeline behavior on `9cdu_rhombotarget_cyclic_peptide.json`:
 
-| Mode | Tokens | Active polymer–polymer bond edges | `B:16` (ARG) heavy atoms | RPE offset `B:1→B:16` / `B:16→B:1` | Half-ring `B:1→B:9` |
+| Mode | Tokens | Active polymer–polymer bond edges | `B:14` (GLN) heavy atoms | RPE offset `B:1→B:14` / `B:14→B:1` | Half-ring `B:1→B:8` |
 |---|---:|---:|---:|---|---|
-| Baseline (no flags) | 124 | 0 (dropped) | 12 (retains `OXT`) | `-15` / `+15` (linear) | `-8` |
-| `--cyclic` (or `--cyclic-config`) | 124 | 1 (`B:1`–`B:16`) | 11 (`OXT` removed) | `+1` / `-1` (wrapped) | `-8` |
-| `--cyclic --atomize-bonded-residues` | 137 | 3 (`B:1 N`–`B:16 C` + adjacent `B:1`–`B:2`, `B:15`–`B:16`) | 11 (`OXT` removed) | `+1` / `-1` (wrapped) | `-8` |
+| Baseline (no flags) | 479 | 0 (dropped) | 10 (retains `OXT`) | `-13` / `+13` (linear) | `-7` |
+| `--cyclic` (or `--cyclic-config`) | 479 | 1 (`B:1`–`B:14`, tokens `[465, 478]`) | 9 (`OXT` removed) | `+1` / `-1` (wrapped) | `-7` |
+| `--cyclic --atomize-bonded-residues` | 495 | 3 (`B:1 N`–`B:14 C` + adjacent `B:1`–`B:2`, `B:13`–`B:14`) | 9 (`OXT` removed) | `+1` / `-1` (wrapped) | `-7` |
 
-Receptor chain `A` (108 aa) and cross-chain `B`↔`A` relative position encodings
+Receptor chain `A` (465 aa) and cross-chain `B`↔`A` relative position encodings
 remain unchanged across all modes.
+
+On public IntelliFold-v2 weights with full MSA/templates (5 seeds × 5 samples =
+25 candidates), enabling cyclic RPE and polymer–polymer bond handling on
+**PDB 9CDU** (`A`/`B` interface) raises `DockQ@1` from **0.257 → 0.872**
+(25-sample mean **0.233 → 0.889**, best-of-25 **0.443 → 0.912**).
 
 ## Process Isolation Note
 

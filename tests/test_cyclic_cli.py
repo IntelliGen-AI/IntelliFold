@@ -291,9 +291,11 @@ class CyclicCliTests(unittest.TestCase):
       with self.assertRaisesRegex(ValueError, 'does not include cyclic support'):
         cyclic.verify_engine_support()
 
-  def test_shipped_9cdz_example_and_cycle_config_match(self):
+  def test_shipped_9cdu_example_and_cycle_config_match(self):
     repo_root = Path(__file__).resolve().parents[1]
-    example_input = repo_root / 'examples/cyclic/9cdz_mdm2_cyclic_peptide.json'
+    example_input = (
+        repo_root / 'examples/cyclic/9cdu_rhombotarget_cyclic_peptide.json'
+    )
     example_config = repo_root / 'examples/cyclic/cycle_config.json'
     self.assertTrue(example_input.is_file())
     self.assertTrue(example_config.is_file())
@@ -312,7 +314,7 @@ class CyclicCliTests(unittest.TestCase):
     self.assertEqual(auto_resolved, cfg_resolved)
     self.assertEqual(
         auto_resolved['cycles'],
-        [{'chain_id': 'B', 'asym_id': 2, 'start_residue_index': 1, 'end_residue_index': 16}],
+        [{'chain_id': 'B', 'asym_id': 2, 'start_residue_index': 1, 'end_residue_index': 14}],
     )
 
 
