@@ -16,6 +16,15 @@
 # out at https://github.com/google-deepmind/alphafold3. You may only use these
 # if received directly from Google. Use is subject to terms of use available at
 # https://github.com/google-deepmind/alphafold3/blob/main/WEIGHTS_TERMS_OF_USE.md
+#
+# ----------------------------------------------------------------------------
+# NOTICE OF MODIFICATION (Apache-2.0 sec. 4(b))
+# Modified by IntelliGen-AI in 2026. Changes vs. AlphaFold 3 v3.0.3:
+#   * add opt-in polymer-polymer bond token endpoint resolution
+#     (`cyclic_bonds.token_endpoint_names`) and optional full-residue atomization
+#     at explicit protein bond endpoints (`bond_atomization.*`). Both are off by
+#     default and leave standard AlphaFold 3 / IntelliFold behaviour unchanged.
+# ----------------------------------------------------------------------------
 
 """Data-side of the input features processing."""
 
@@ -41,6 +50,7 @@ from alphafold3.model import data_constants
 from alphafold3.model import merging_features
 from alphafold3.model import msa_pairing
 from alphafold3.model.atom_layout import atom_layout
+from alphafold3.model.pipeline import bond_atomization
 from alphafold3.structure import chemical_components as struc_chem_comps
 import jax
 import jax.numpy as jnp
@@ -148,7 +158,7 @@ def _compute_asym_entity_and_sym_id(
     if chain_id not in seen_chain_ids:
       asym_id = len(seen_chain_ids) + 1
       seen_chain_ids.add(chain_id)
-      seq = ','.join(all_tokens.res_name[all_tokens.chain_id == chain_id])
+      seq = bond_atomization.chain_sequence(all_tokens, chain_id)
       if seq not in seq_to_entity_id_sym_id:
         entity_id = len(seq_to_entity_id_sym_id) + 1
         sym_id = 1
@@ -236,9 +246,12 @@ def tokenizer(
     if chain_type in mmcif_names.PEPTIDE_CHAIN_TYPES:
       res_name = res_names[0]
       if (
-          flatten_non_standard_residues
-          and res_name not in residue_names.PROTEIN_TYPES_WITH_UNKNOWN
-          and res_name != residue_names.MSE
+          bond_atomization.is_forced_residue(chain_id, int(key[2]))
+          or (
+              flatten_non_standard_residues
+              and res_name not in residue_names.PROTEIN_TYPES_WITH_UNKNOWN
+              and res_name != residue_names.MSE
+          )
       ):
         # For non-standard protein residues take all atoms.
         # NOTE: This may get very large if we include hydrogens.
@@ -405,6 +418,9 @@ def tokenizer(
       chain_type=np.array(target_chain_types, dtype=object).reshape(trg_shape),
   )
 
+  bond_atomization.validate_atomized_layout(
+      flat_output_layout, all_tokens, all_token_atoms_layout, standard_token_idxs
+  )
   return all_tokens, all_token_atoms_layout, standard_token_idxs
 
 
@@ -1160,6 +1176,14 @@ class PolymerLigandBondInfo:
       atom_names = bond_layout.atom_name.copy()
       atom_names[np.isin(bond_layout.chain_type, peptide_types)] = 'CA'
       atom_names[np.isin(bond_layout.chain_type, nucleic_types)] = "C1'"
+      from alphafold3.model.pipeline import cyclic_bonds
+      if cyclic_bonds.retain_polymer_bonds():
+        atom_names = cyclic_bonds.token_endpoint_names(
+            all_tokens, bond_layout, atom_names
+        )
+      atom_names = bond_atomization.remap_bond_token_endpoints(
+          all_tokens, bond_layout, atom_names
+      )
       adjusted_bond_layout = atom_layout.AtomLayout(
           atom_name=atom_names,
           res_id=bond_layout.res_id,
@@ -1720,7 +1744,10 @@ class RefStructure:
       chain_id = all_token_atoms_layout.chain_id[idx]
       res_id = all_token_atoms_layout.res_id[idx]
       res_name = all_token_atoms_layout.res_name[idx]
-      is_non_standard = res_name not in _STANDARD_RESIDUES
+      is_non_standard = (
+          res_name not in _STANDARD_RESIDUES
+          or bond_atomization.is_forced_residue(chain_id, int(res_id))
+      )
       atom_name = all_token_atoms_layout.atom_name[idx]
       if not atom_name:
         ref = _DEFAULT_BLANK_REF

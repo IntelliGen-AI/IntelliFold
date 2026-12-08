@@ -10,11 +10,21 @@ Apache License, Version 2.0.
     headers and the repository's LICENSE/OUTPUT_TERMS/WEIGHTS_TERMS files retained.
     The bundled src/alphafold3/test_data/ fixtures were omitted. Files modified by
     IntelliGen-AI, 2026:
+      - src/alphafold3/model/features.py: opt-in polymer-polymer bond endpoint
+        resolution and optional bonded-residue atomization (off by default);
       - src/alphafold3/model/network/atom_cross_attention.py: optional
         queries-layout gather of the keys' ref_space_uid (off by default; see the
         modification notice in the file header);
       - src/alphafold3/model/network/diffusion_head.py: optional inference-time
-        diffusion steering (off by default).
+        diffusion steering (off by default);
+      - src/alphafold3/model/network/featurization.py: optional cyclic relative
+        positional encoding offset wrapping (off by default);
+      - src/alphafold3/model/pipeline/pipeline.py: opt-in retention of explicit
+        polymer-polymer covalent bonds and adjacent backbone edges for atomized
+        bond endpoints (off by default);
+      - src/alphafold3/model/pipeline/structure_cleaning.py: opt-in clearing of
+        consumed N/C terminal flags for explicit peptide C-N bonds (off by
+        default).
   * intellifold/run_jax_inference.py is a MODIFIED copy of AlphaFold 3's
     run_alphafold.py (Copyright 2024 DeepMind Technologies Limited; Apache-2.0).
     Modifications by IntelliGen-AI, 2026 -- see the modification notice in the

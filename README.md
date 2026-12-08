@@ -114,6 +114,18 @@ potential weights).
 > noticeably longer wall-clock per target — only enable it when you want the improved physical
 > validity; for large batches keep it off unless you specifically need PoseBusters-clean poses.
 
+**Cyclic peptides (optional, off by default)** — pass `--cyclic-config` to enable cyclic relative
+positional encoding (`residue_interval_minabs_v2`), explicit polymer–polymer covalent bond
+retention, and backbone terminal chemistry updates on top of the standard IntelliFold-v2 weights
+(and optionally `--atomize-bonded-residues` to expand explicit protein bond endpoints into per-atom
+tokens). See [`docs/cyclic_peptides.md`](docs/cyclic_peptides.md) for the cycle configuration format
+and examples:
+
+```bash
+intellifold predict fold_input.json --cyclic-config examples/cyclic/cycle_config.json \
+    --model-dir=model_v2 --output-dir results -- --norun_data_pipeline
+```
+
 **`--` passes everything after it straight through to AlphaFold 3** (its own flags) — e.g.
 `--norun_data_pipeline`, `--db_dir=/path/to/databases`, `--num_diffusion_samples=5`, `--steering`. Set
 `HF_ENDPOINT` (e.g. `hf-mirror.com`) for a download mirror.

@@ -16,6 +16,14 @@
 # out at https://github.com/google-deepmind/alphafold3. You may only use these
 # if received directly from Google. Use is subject to terms of use available at
 # https://github.com/google-deepmind/alphafold3/blob/main/WEIGHTS_TERMS_OF_USE.md
+#
+# ----------------------------------------------------------------------------
+# NOTICE OF MODIFICATION (Apache-2.0 sec. 4(b))
+# Modified by IntelliGen-AI in 2026. Changes vs. AlphaFold 3 v3.0.3:
+#   * in `create_relative_encoding`, apply optional cyclic relative positional
+#     encoding wrapping via `alphafold3.model.pipeline.cyclic_bonds.circular_offset`.
+#     Off by default (no-op unless INTFOLD_CYCLIC_CONFIG_JSON is set).
+# ----------------------------------------------------------------------------
 
 """Model-side of the input features processing."""
 
@@ -204,6 +212,8 @@ def create_relative_encoding(
 
   # Embed relative positions using a one-hot embedding of distance along chain
   offset = left_residue_index - right_residue_index
+  from alphafold3.model.pipeline import cyclic_bonds
+  offset = cyclic_bonds.circular_offset(offset, residue_index, asym_id)
   clipped_offset = jnp.clip(
       offset + max_relative_idx, min=0, max=2 * max_relative_idx
   )

@@ -1,0 +1,11 @@
+{
+  "schema": "declared_cycles_v2",
+  "policy": "residue_interval_minabs_v2",
+  "cycles": [
+    {
+      "asym_id": 1,
+      "start_residue_index": 0,
+      "end_residue_index": 7
+    }
+  ]
+}
