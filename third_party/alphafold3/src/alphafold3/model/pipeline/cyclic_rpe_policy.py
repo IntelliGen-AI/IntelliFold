@@ -14,10 +14,12 @@
 
 """Declared residue-interval policy for cyclic relative positional encoding.
 
-Every candidate wraps the original linear residue offset. Overlapping intervals
-select the strictly shorter wrapped offset, so a residue pair is never wrapped
-repeatedly. Exactly opposite residues on an even-length ring retain their
-original sign.
+Intervals use 1-based residue indices (`1 <= start_residue_index < end_residue_index`)
+matching `TokenFeatures.residue_index` (where `0` is padding) and AlphaFold 3
+JSON `bondedAtomPairs`. Every candidate wraps the original linear residue
+offset. Overlapping intervals select the strictly shorter wrapped offset, so a
+residue pair is never wrapped repeatedly. Exactly opposite residues on an
+even-length ring retain their original sign.
 """
 
 POLICY = 'residue_interval_minabs_v2'
@@ -45,8 +47,11 @@ def validate_config(config):
     )
     if any(isinstance(x, bool) or not isinstance(x, int) for x in key):
       raise ValueError('Native asym and residue indices must be integers')
-    if key[0] < 1 or key[1] < 0 or key[2] <= key[1]:
-      raise ValueError('Invalid native residue interval')
+    if key[0] < 1 or key[1] < 1 or key[2] <= key[1]:
+      raise ValueError(
+          'Invalid 1-based residue interval: expected asym_id >= 1 and '
+          '1 <= start_residue_index < end_residue_index'
+      )
     if key not in seen:
       seen.add(key)
       cycles.append(key)

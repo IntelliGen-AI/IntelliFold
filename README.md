@@ -114,15 +114,15 @@ potential weights).
 > noticeably longer wall-clock per target — only enable it when you want the improved physical
 > validity; for large batches keep it off unless you specifically need PoseBusters-clean poses.
 
-**Cyclic peptides (optional, off by default)** — pass `--cyclic-config` to enable cyclic relative
-positional encoding (`residue_interval_minabs_v2`), explicit polymer–polymer covalent bond
-retention, and backbone terminal chemistry updates on top of the standard IntelliFold-v2 weights
-(and optionally `--atomize-bonded-residues` to expand explicit protein bond endpoints into per-atom
-tokens). See [`docs/cyclic_peptides.md`](docs/cyclic_peptides.md) for the cycle configuration format
-and examples:
+**Cyclic peptides (optional, off by default)** — pass `--cyclic` (to auto-derive 1-based
+intra-chain cycles from `bondedAtomPairs`) or `--cyclic-config` (for explicit intervals) to enable
+cyclic relative positional encoding (`residue_interval_minabs_v2`), explicit polymer–polymer
+covalent bond retention, and backbone terminal chemistry updates on top of the standard
+IntelliFold-v2 weights (plus optional `--atomize-bonded-residues` to expand explicit protein bond
+endpoints into per-atom tokens). See [`docs/cyclic_peptides.md`](docs/cyclic_peptides.md):
 
 ```bash
-intellifold predict fold_input.json --cyclic-config examples/cyclic/cycle_config.json \
+intellifold predict fold_input.json --cyclic \
     --model-dir=model_v2 --output-dir results -- --norun_data_pipeline
 ```
 

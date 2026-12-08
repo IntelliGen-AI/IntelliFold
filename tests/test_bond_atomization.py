@@ -232,16 +232,31 @@ assert not any(name.startswith('alphafold3.cpp') for name in sys.modules)
     self.assertIs(structure, sentinel)
     self.assertEqual(atomization.get_added_adjacent_bonds(), [])
 
-  def test_default_preserves_legacy_entity_sequence_with_repeated_tokens(self):
+  def test_default_preserves_legacy_entity_sequence_and_only_dedups_forced_residues(self):
+    # Non-forced multi-atom modified residue ('A', 2) and multi-atom ligand chains
+    # (14-atom linked NAG vs 15-atom free NAG) must keep exact baseline token counts
+    # so chemically distinct ligands never collapse to the same entity_id.
     tokens = _layout(
-        ['CA', 'N', 'C', 'CA'],
-        [1, 2, 2, 1],
-        chains=['A', 'A', 'A', 'B'],
-        residue_names=['ALA', 'PTR', 'PTR', 'GLY'],
+        ['CA', 'N', 'C', 'CA'] + [f'A{i}' for i in range(14)] + [f'B{i}' for i in range(15)],
+        [1, 2, 2, 1] + [1] * 14 + [1] * 15,
+        chains=['A', 'A', 'A', 'B'] + ['G'] * 14 + ['H'] * 15,
+        kinds=[PROTEIN] * 4 + [LIGAND] * 29,
+        residue_names=['ALA', 'PTR', 'PTR', 'GLY'] + ['NAG'] * 14 + ['NAG'] * 15,
     )
     self.assertEqual(atomization.chain_sequence(tokens, 'A'), 'ALA,PTR,PTR')
+    self.assertNotEqual(
+        atomization.chain_sequence(tokens, 'G'),
+        atomization.chain_sequence(tokens, 'H'),
+    )
     self._enable([['A', 1]])
-    self.assertEqual(atomization.chain_sequence(tokens, 'A'), 'ALA,PTR')
+    # Non-forced ('A', 2) PTR and ligand chains G/H remain uncollapsed.
+    self.assertEqual(atomization.chain_sequence(tokens, 'A'), 'ALA,PTR,PTR')
+    self.assertEqual(atomization.chain_sequence(tokens, 'G'), ','.join(['NAG'] * 14))
+    self.assertEqual(atomization.chain_sequence(tokens, 'H'), ','.join(['NAG'] * 15))
+    self.assertNotEqual(
+        atomization.chain_sequence(tokens, 'G'),
+        atomization.chain_sequence(tokens, 'H'),
+    )
 
   def test_selection_deduplicates_and_tracks_current_environment(self):
     expected = frozenset({('A', 1), ('B', 4)})

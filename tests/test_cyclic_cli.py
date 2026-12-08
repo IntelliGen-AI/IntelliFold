@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""CLI configuration tests for opt-in cyclic RPE and bonded-residue atomization."""
+"""CLI configuration tests for opt-in cyclic RPE, auto-derivation, and atomization."""
 
 import json
 import os
@@ -29,20 +29,13 @@ def _args_for(input_path, *extra):
   return cli._build_parser().parse_args(['predict', str(input_path), *extra])
 
 
-def _sample_cycle_json():
-  return {
-      'schema': 'declared_cycles_v2',
-      'policy': 'residue_interval_minabs_v2',
-      'cycles': [
-          {'asym_id': 1, 'start_residue_index': 0, 'end_residue_index': 7}
-      ],
-  }
-
-
-def _sample_fold_input_with_bonds():
+def _sample_fold_input():
+  # Intentionally list receptor 'R' before cyclic peptide 'A' so reverse-spreadsheet
+  # sorting puts 'A' at asym_id=1 and 'R' at asym_id=2.
   return {
       'sequences': [
-          {'protein': {'id': ['A', 'B'], 'sequence': 'ACGGGGGC'}},
+          {'protein': {'id': 'R', 'sequence': 'M' * 20}},
+          {'protein': {'id': 'A', 'sequence': 'ACGGGGGC'}},
           {'ligand': {'id': 'L', 'ccdCodes': ['ACE']}},
       ],
       'bondedAtomPairs': [
@@ -52,13 +45,26 @@ def _sample_fold_input_with_bonds():
   }
 
 
+def _sample_cycle_json(chain_id='A', asym_id=None, start=1, end=8):
+  entry = {'start_residue_index': start, 'end_residue_index': end}
+  if chain_id is not None:
+    entry['chain_id'] = chain_id
+  if asym_id is not None:
+    entry['asym_id'] = asym_id
+  return {
+      'schema': 'declared_cycles_v2',
+      'policy': 'residue_interval_minabs_v2',
+      'cycles': [entry],
+  }
+
+
 class CyclicCliTests(unittest.TestCase):
 
   def setUp(self):
     self._tmp = tempfile.TemporaryDirectory()
     self.tmp_path = Path(self._tmp.name)
     self.input_json = self.tmp_path / 'input.json'
-    self.input_json.write_text('{"sequences": []}')
+    self.input_json.write_text(json.dumps(_sample_fold_input()))
     self._env_patch = mock.patch.dict(os.environ, {}, clear=False)
     self._env_patch.start()
     for key in (cyclic.CYCLE_ENV_NAME, cyclic.ATOMIZE_ENV_NAME):
@@ -76,13 +82,85 @@ class CyclicCliTests(unittest.TestCase):
     self.assertNotIn(cyclic.CYCLE_ENV_NAME, os.environ)
     self.assertNotIn(cyclic.ATOMIZE_ENV_NAME, os.environ)
 
-  def test_atomization_flag_defaults_off(self):
+  def test_cyclic_flags_default_off(self):
     args = _args_for(self.input_json)
+    self.assertFalse(args.cyclic)
     self.assertIsNone(args.cyclic_config)
     self.assertFalse(args.atomize_bonded_residues)
 
-  def test_cyclic_config_sets_env_and_overrides_stale_value(self):
-    cfg = _sample_cycle_json()
+  def test_auto_cyclic_derives_1based_cycle_and_reverse_spreadsheet_asym_id(self):
+    enabled = cyclic.configure(_args_for(self.input_json, '--cyclic'), [])
+    self.assertTrue(enabled)
+    resolved = json.loads(os.environ[cyclic.CYCLE_ENV_NAME])
+    # 'A' sorts before 'L' and 'R' -> asym_id=1 despite 'R' appearing first in JSON.
+    self.assertEqual(
+        resolved['cycles'],
+        [{'chain_id': 'A', 'asym_id': 1, 'start_residue_index': 1, 'end_residue_index': 8}],
+    )
+
+  def test_auto_cyclic_skips_adjacent_backbone_bonds_and_handles_water_and_multi_char_ids(self):
+    data = {
+        'sequences': [
+            {'ligand': {'id': 'W', 'ccdCodes': ['HOH']}},
+            {'protein': {'id': 'AB', 'sequence': 'A' * 12}},
+            {'protein': {'id': 'BA', 'sequence': 'A' * 9}},
+        ],
+        'bondedAtomPairs': [
+            # BA sorts before AB in reverse-spreadsheet order (BA=28 < AB=53),
+            # and water chain W is filtered out by clean_structure -> BA is asym_id=1.
+            [['BA', 1, 'N'], ['BA', 8, 'C40']],
+            # Adjacent linear links (|r1 - r2| == 1) are skipped when deriving cycles.
+            [['BA', 4, 'C'], ['BA', 5, 'NAB']],
+            [['BA', 5, 'CAH'], ['BA', 6, 'N']],
+        ],
+    }
+    self.input_json.write_text(json.dumps(data))
+    self.assertTrue(cyclic.configure(_args_for(self.input_json, '--cyclic'), []))
+    resolved = json.loads(os.environ[cyclic.CYCLE_ENV_NAME])
+    self.assertEqual(
+        resolved['cycles'],
+        [{'chain_id': 'BA', 'asym_id': 1, 'start_residue_index': 1, 'end_residue_index': 8}],
+    )
+
+  def test_auto_cyclic_cross_chain_only_uses_cross_chain_policy(self):
+    data = {
+        'sequences': [
+            {'protein': {'id': 'A', 'sequence': 'ACDEF'}},
+            {'protein': {'id': 'B', 'sequence': 'ACDEF'}},
+        ],
+        'bondedAtomPairs': [[['A', 2, 'SG'], ['B', 2, 'SG']]],
+    }
+    self.input_json.write_text(json.dumps(data))
+    self.assertTrue(cyclic.configure(_args_for(self.input_json, '--cyclic'), []))
+    resolved = json.loads(os.environ[cyclic.CYCLE_ENV_NAME])
+    self.assertEqual(resolved['cycles'], [])
+    self.assertEqual(
+        resolved['empty_interval_reason'], 'cross_chain_native_RPE_by_policy'
+    )
+
+  def test_auto_cyclic_rejects_input_without_polymer_polymer_bonds(self):
+    data = {
+        'sequences': [
+            {'protein': {'id': 'A', 'sequence': 'ACDEF'}},
+            {'ligand': {'id': 'L', 'ccdCodes': ['ACE']}},
+        ],
+        'bondedAtomPairs': [[['A', 1, 'N'], ['L', 1, 'C']]],
+    }
+    self.input_json.write_text(json.dumps(data))
+    with self.assertRaisesRegex(ValueError, 'at least one polymer-polymer'):
+      cyclic.configure(_args_for(self.input_json, '--cyclic'), [])
+
+  def test_cannot_combine_cyclic_and_cyclic_config(self):
+    cfg_path = self.tmp_path / 'cycles.json'
+    cfg_path.write_text(json.dumps(_sample_cycle_json()))
+    with self.assertRaisesRegex(ValueError, 'cannot combine --cyclic'):
+      cyclic.configure(
+          _args_for(self.input_json, '--cyclic', '--cyclic-config', str(cfg_path)),
+          [],
+      )
+
+  def test_cyclic_config_resolves_chain_id_and_overrides_stale_env(self):
+    cfg = _sample_cycle_json(chain_id='A', start=1, end=8)
     cfg_path = self.tmp_path / 'cycles.json'
     cfg_path.write_text(json.dumps(cfg))
     os.environ[cyclic.CYCLE_ENV_NAME] = 'stale-json'
@@ -90,15 +168,51 @@ class CyclicCliTests(unittest.TestCase):
         _args_for(self.input_json, '--cyclic-config', str(cfg_path)), []
     )
     self.assertTrue(enabled)
-    self.assertEqual(json.loads(os.environ[cyclic.CYCLE_ENV_NAME]), cfg)
+    resolved = json.loads(os.environ[cyclic.CYCLE_ENV_NAME])
+    self.assertEqual(
+        resolved['cycles'],
+        [{'chain_id': 'A', 'asym_id': 1, 'start_residue_index': 1, 'end_residue_index': 8}],
+    )
     self.assertNotIn(cyclic.ATOMIZE_ENV_NAME, os.environ)
 
+  def test_cyclic_config_accepts_post_cleaning_asym_id_and_validates_bounds(self):
+    # In reverse-spreadsheet order: A=1 (len 8), L=2 (ligand), R=3 (len 20).
+    cfg_path = self.tmp_path / 'cycles.json'
+    cfg_path.write_text(
+        json.dumps(_sample_cycle_json(chain_id=None, asym_id=1, start=1, end=8))
+    )
+    self.assertTrue(
+        cyclic.configure(
+            _args_for(self.input_json, '--cyclic-config', str(cfg_path)), []
+        )
+    )
+    resolved = json.loads(os.environ[cyclic.CYCLE_ENV_NAME])
+    self.assertEqual(resolved['cycles'][0]['chain_id'], 'A')
+
+    # Reject out-of-range end, 0-based start, ligand target, and conflicting chain_id/asym_id.
+    bad_configs = [
+        _sample_cycle_json(chain_id='A', start=0, end=7),
+        _sample_cycle_json(chain_id='A', start=1, end=9),
+        _sample_cycle_json(chain_id='L', start=1, end=2),
+        _sample_cycle_json(chain_id='A', asym_id=2, start=1, end=8),
+        _sample_cycle_json(chain_id=None, asym_id=2, start=1, end=2),  # L is ligand
+        _sample_cycle_json(chain_id=None, asym_id=4, start=1, end=5),  # out of range
+    ]
+    for bad in bad_configs:
+      with self.subTest(bad=bad):
+        cfg_path.write_text(json.dumps(bad))
+        with self.assertRaises(ValueError):
+          cyclic.configure(
+              _args_for(self.input_json, '--cyclic-config', str(cfg_path)), []
+          )
+
   def test_env_cycle_config_remains_supported(self):
-    cfg = _sample_cycle_json()
-    os.environ[cyclic.CYCLE_ENV_NAME] = json.dumps(cfg)
+    os.environ[cyclic.CYCLE_ENV_NAME] = json.dumps(
+        _sample_cycle_json(chain_id='A', start=1, end=8)
+    )
     self.assertTrue(cyclic.configure(_args_for(self.input_json), []))
 
-  def test_cyclic_mode_rejects_directory_gpus_and_af3_overrides(self):
+  def test_cyclic_mode_rejects_directory_gpus_and_single_or_double_dash_overrides(self):
     cfg_path = self.tmp_path / 'cycles.json'
     cfg_path.write_text(json.dumps(_sample_cycle_json()))
     with self.assertRaisesRegex(ValueError, 'one input JSON file'):
@@ -112,27 +226,28 @@ class CyclicCliTests(unittest.TestCase):
           ),
           [],
       )
-    for flag in ('--input_dir=x', '--json_path=x', '--work_queue_dir=x'):
-      with self.assertRaisesRegex(ValueError, 'override'):
-        cyclic.configure(
-            _args_for(self.input_json, '--cyclic-config', str(cfg_path)),
-            [flag],
-        )
+    for flag in (
+        '--input_dir=x',
+        '-input_dir=x',
+        '--input_dir',
+        '-input_dir',
+        '--json_path=x',
+        '-json_path=x',
+        '--work_queue_dir=x',
+        '-work_queue_dir=x',
+        '--flagfile=flags.txt',
+        '-flagfile=flags.txt',
+        '--flagfile',
+        '-flagfile',
+    ):
+      with self.subTest(flag=flag):
+        with self.assertRaisesRegex(ValueError, 'override'):
+          cyclic.configure(_args_for(self.input_json, '--cyclic'), [flag])
 
   def test_list_of_inputs_rejected_in_cyclic_mode(self):
     self.input_json.write_text('[{"sequences": []}, {"sequences": []}]')
-    cfg_path = self.tmp_path / 'cycles.json'
-    cfg_path.write_text(json.dumps(_sample_cycle_json()))
     with self.assertRaisesRegex(ValueError, 'one AF3 input object'):
-      cyclic.configure(
-          _args_for(self.input_json, '--cyclic-config', str(cfg_path)), []
-      )
-
-  def test_invalid_cycle_declarations_fail_early(self):
-    for bad in ([], {'cycles': []}, {'policy': 'residue_interval_minabs_v2', 'cycles': []}):
-      os.environ[cyclic.CYCLE_ENV_NAME] = json.dumps(bad)
-      with self.assertRaisesRegex(ValueError, 'cycl'):
-        cyclic.configure(_args_for(self.input_json), [])
+      cyclic.configure(_args_for(self.input_json, '--cyclic'), [])
 
   def test_stale_atomization_env_rejected_when_flag_absent(self):
     os.environ[cyclic.ATOMIZE_ENV_NAME] = '[["OTHER", 99]]'
@@ -140,22 +255,18 @@ class CyclicCliTests(unittest.TestCase):
       cyclic.configure(_args_for(self.input_json), [])
 
   def test_atomization_selection_derived_from_current_input(self):
-    self.input_json.write_text(json.dumps(_sample_fold_input_with_bonds()))
-    cfg = _sample_cycle_json()
-    os.environ[cyclic.CYCLE_ENV_NAME] = json.dumps(cfg)
     os.environ[cyclic.ATOMIZE_ENV_NAME] = '[["OTHER", 99]]'
     self.assertTrue(
         cyclic.configure(
-            _args_for(self.input_json, '--atomize-bonded-residues'), []
+            _args_for(self.input_json, '--cyclic', '--atomize-bonded-residues'),
+            [],
         )
     )
     self.assertEqual(
         json.loads(os.environ[cyclic.ATOMIZE_ENV_NAME]), [['A', 1], ['A', 8]]
     )
-    self.assertEqual(json.loads(os.environ[cyclic.CYCLE_ENV_NAME]), cfg)
 
   def test_atomization_works_standalone_without_cyclic_config(self):
-    self.input_json.write_text(json.dumps(_sample_fold_input_with_bonds()))
     self.assertTrue(
         cyclic.configure(
             _args_for(self.input_json, '--atomize-bonded-residues'), []
@@ -167,7 +278,9 @@ class CyclicCliTests(unittest.TestCase):
     )
 
   def test_atomization_requires_explicit_protein_endpoints(self):
-    os.environ[cyclic.CYCLE_ENV_NAME] = json.dumps(_sample_cycle_json())
+    self.input_json.write_text(
+        json.dumps({'sequences': [{'protein': {'id': 'A', 'sequence': 'ACGGGGGC'}}]})
+    )
     with self.assertRaisesRegex(ValueError, 'invalid atomization endpoints'):
       cyclic.configure(
           _args_for(self.input_json, '--atomize-bonded-residues'), []

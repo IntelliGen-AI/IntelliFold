@@ -77,6 +77,9 @@ def polymer_bonds(struct):
           | (struct.res_id[a] != struct.res_id[b])
       )
   )
+  bond_types = getattr(struct.bonds, 'type', None)
+  if bond_types is not None:
+    mask = mask & (bond_types == mmcif_names.COVALENT_BOND)
   if not mask.any():
     return None
   a, b = a[mask], b[mask]
@@ -121,7 +124,9 @@ def token_endpoint_names(all_tokens, bond_layout, renamed):
   import numpy as np
   from alphafold3.constants import mmcif_names
 
-  # Preserve standard ligand/polymer endpoint handling outside polymer-polymer rows.
+  # Return a copy (never mutate caller's array in place) and preserve standard
+  # ligand/polymer endpoint handling outside polymer-polymer rows.
+  result = renamed.copy()
   pp = np.isin(
       bond_layout.chain_type, list(mmcif_names.POLYMER_CHAIN_TYPES)
   ).all(axis=1)
@@ -132,8 +137,12 @@ def token_endpoint_names(all_tokens, bond_layout, renamed):
           & (all_tokens.res_id == bond_layout.res_id[row, end])
       )
       candidates = np.flatnonzero(same)
+      if len(candidates) == 0:
+        # Leave out-of-crop endpoints unchanged so downstream bond_is_in_crop
+        # drops the bond cleanly.
+        continue
       if len(candidates) == 1:
-        renamed[row, end] = all_tokens.atom_name[candidates[0]]
+        result[row, end] = all_tokens.atom_name[candidates[0]]
       else:
         exact = np.flatnonzero(
             same & (all_tokens.atom_name == bond_layout.atom_name[row, end])
@@ -143,8 +152,42 @@ def token_endpoint_names(all_tokens, bond_layout, renamed):
               'Polymer-polymer bond endpoint has no unique representative or'
               ' atomized token'
           )
-        renamed[row, end] = all_tokens.atom_name[exact[0]]
-  return renamed
+        result[row, end] = all_tokens.atom_name[exact[0]]
+  return result
+
+
+def verify_token_features(all_tokens, chain_to_asym_id, residue_index, asym_id):
+  """Cross-check active cycle intervals against actual TokenFeatures tensors."""
+  config = active_cycle_config()
+  if config is None:
+    return
+  import numpy as np
+
+  for cycle in config['cycles']:
+    expected_asym = cycle['asym_id']
+    chain_id = cycle.get('chain_id')
+    if chain_id is not None:
+      actual_asym = chain_to_asym_id.get(chain_id)
+      if actual_asym != expected_asym:
+        raise ValueError(
+            f'Cyclic config chain {chain_id!r} resolved to asym_id='
+            f'{actual_asym}, expected {expected_asym}'
+        )
+    chain_res = set(
+        int(r) for r in np.asarray(residue_index)[np.asarray(asym_id) == expected_asym]
+    )
+    if not chain_res:
+      raise ValueError(
+          f'Cyclic config asym_id={expected_asym} is absent from TokenFeatures'
+      )
+    start = cycle['start_residue_index']
+    end = cycle['end_residue_index']
+    if start not in chain_res or end not in chain_res:
+      raise ValueError(
+          f'Cyclic interval [{start}, {end}] on asym_id={expected_asym} '
+          f'does not match present 1-based residue indices '
+          f'[{min(chain_res)}..{max(chain_res)}]'
+      )
 
 
 def circular_offset(offset, residue_index, asym_id):

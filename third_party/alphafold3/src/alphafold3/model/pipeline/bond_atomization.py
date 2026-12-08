@@ -140,8 +140,9 @@ def residues_from_input_json(data):
 
 
 def chain_sequence(all_tokens, chain_id):
-  """Preserve baseline entity IDs; atomized identities use source residues."""
-  if not selected_residues():
+  """Preserve baseline entity IDs; collapse multi-atom tokens only for forced residues."""
+  forced = selected_residues()
+  if not forced:
     return ','.join(all_tokens.res_name[all_tokens.chain_id == chain_id])
   names, seen = [], {}
   for chain, residue, name in zip(
@@ -153,11 +154,14 @@ def chain_sequence(all_tokens, chain_id):
     if chain != chain_id:
       continue
     key = (str(chain), int(residue))
-    if key in seen:
-      if seen[key] != str(name):
-        raise ValueError('Conflicting source residue names')
+    if key in forced:
+      if key in seen:
+        if seen[key] != str(name):
+          raise ValueError('Conflicting source residue names')
+      else:
+        seen[key] = str(name)
+        names.append(str(name))
     else:
-      seen[key] = str(name)
       names.append(str(name))
   return ','.join(names)
 

@@ -83,9 +83,15 @@ def _build_parser() -> argparse.ArgumentParser:
   )
   pred.add_argument('input', metavar='INPUT',
                     help='an AF3 fold-input JSON file, OR a directory of JSON files (batch)')
+  pred.add_argument('--cyclic', action='store_true', default=False,
+                    help='optional: enable cyclic RPE and explicit polymer-polymer bond '
+                         'handling by auto-deriving 1-based intra-chain cycles from '
+                         'bondedAtomPairs (one input JSON per process; see '
+                         'docs/cyclic_peptides.md)')
   pred.add_argument('--cyclic-config', default=None,
-                    help='optional declared_cycles_v2 JSON for cyclic relative positional '
-                         'encoding and explicit polymer-polymer bond handling '
+                    help='optional explicit declared_cycles_v2 JSON (1-based residue '
+                         'indices, with string chain_id or post-cleaning asym_id) for '
+                         'cyclic RPE and explicit polymer-polymer bond handling '
                          '(one input JSON per process; see docs/cyclic_peptides.md)')
   pred.add_argument('--atomize-bonded-residues', action='store_true', default=False,
                     help='optional: expand protein residues at explicit bondedAtomPairs '

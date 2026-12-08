@@ -980,6 +980,9 @@ class TokenFeatures:
     m = dict(zip(chains.chain_id, chains.asym_id))
     asym_id = np.array([m[c] for c in all_tokens.chain_id], dtype=np.int32)
 
+    from alphafold3.model.pipeline import cyclic_bonds
+    cyclic_bonds.verify_token_features(all_tokens, m, residue_index, asym_id)
+
     m = dict(zip(chains.chain_id, chains.entity_id))
     entity_id = np.array([m[c] for c in all_tokens.chain_id], dtype=np.int32)
 

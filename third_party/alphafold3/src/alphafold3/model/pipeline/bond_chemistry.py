@@ -12,7 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Backbone-bond-aware terminal flags for covalently cyclized peptides."""
+"""Backbone-bond-aware terminal flags for covalently cyclized peptides.
+
+Currently handles explicit covalent peptide C-N backbone closures (head-to-tail
+cyclizations); C-terminus-to-sidechain lactam/lactone closures are not modified.
+"""
 
 import dataclasses
 import numpy as np
@@ -34,8 +38,11 @@ def terminal_updates(residues, struct):
       )
   }
   a, b = struct.bonds.get_atom_indices(struct.atom_key)
-  peptide_types = {mmcif_names.PROTEIN_CHAIN, 'polypeptide(D)'}
-  for first, second in zip(a, b, strict=True):
+  bond_types = getattr(struct.bonds, 'type', None)
+  peptide_types = {mmcif_names.PROTEIN_CHAIN, mmcif_names.POLYPEPTIDE_D_CHAIN}
+  for idx, (first, second) in enumerate(zip(a, b, strict=True)):
+    if bond_types is not None and bond_types[idx] != mmcif_names.COVALENT_BOND:
+      continue
     if (
         struct.chain_type[first] not in peptide_types
         or struct.chain_type[second] not in peptide_types
