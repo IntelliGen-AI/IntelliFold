@@ -311,11 +311,13 @@ _CONFORMER_MAX_ITERATIONS = flags.DEFINE_integer(
 )
 _FIX_STANDALONE_GLYCANS = flags.DEFINE_bool(
     'fix_standalone_glycans',
-    False,
-    'AlphaFold 3 model training and evaluation filtered out leaving atoms from'
-    ' glycan ligands even if they were not bonded to anything ("standalone"'
-    ' glycans). Setting this flag to True fixes this undesirable behavior, but'
-    ' moves away from the regime where AlphaFold 3 was trained and evaluated.',
+    True,
+    'Preserve leaving atoms (such as O1) on unbonded ("standalone") glycan'
+    ' ligands. AlphaFold 3 originally dropped O1 even on standalone'
+    ' saccharides; IntelliFold enables this fix by default so standalone'
+    ' saccharide and glycoside ligands retain their full heavy-atom graph.'
+    ' Pass --nofix_standalone_glycans (or --fix_standalone_glycans=false) to'
+    ' reproduce legacy AlphaFold 3 behaviour.',
 )
 
 # JAX inference performance tuning.
@@ -594,7 +596,7 @@ def predict_structure(
     ref_max_modified_date: datetime.date | None = None,
     conformer_max_iterations: int | None = None,
     resolve_msa_overlaps: bool = True,
-    fix_standalone_glycans: bool = False,
+    fix_standalone_glycans: bool = True,
 ) -> Sequence[ResultsForSeed]:
   """Runs the full inference pipeline to predict structures for each seed."""
 
@@ -616,6 +618,12 @@ def predict_structure(
   )
   import inspect as _inspect
   _accepted = _inspect.signature(featurisation.featurise_input).parameters
+  if fix_standalone_glycans and 'fix_standalone_glycans' not in _accepted:
+    print(
+        '[intellifold] WARNING: installed alphafold3 does not accept'
+        ' `fix_standalone_glycans`; standalone saccharide ligands may drop O1.'
+        ' Install the vendored third_party/alphafold3 (v3.0.3+) to enable it.'
+    )
   featurised_examples = featurisation.featurise_input(
       **{k: v for k, v in _feat_kwargs.items() if k in _accepted}
   )
@@ -811,7 +819,7 @@ def process_fold_input(
     ref_max_modified_date: datetime.date | None = None,
     conformer_max_iterations: int | None = None,
     resolve_msa_overlaps: bool = True,
-    fix_standalone_glycans: bool = False,
+    fix_standalone_glycans: bool = True,
     force_output_dir: bool = False,
     compress_large_output_files: bool = False,
 ) -> folding_input.Input:
@@ -829,7 +837,7 @@ def process_fold_input(
     ref_max_modified_date: datetime.date | None = None,
     conformer_max_iterations: int | None = None,
     resolve_msa_overlaps: bool = True,
-    fix_standalone_glycans: bool = False,
+    fix_standalone_glycans: bool = True,
     force_output_dir: bool = False,
     compress_large_output_files: bool = False,
 ) -> Sequence[ResultsForSeed]:
@@ -846,7 +854,7 @@ def process_fold_input(
     ref_max_modified_date: datetime.date | None = None,
     conformer_max_iterations: int | None = None,
     resolve_msa_overlaps: bool = True,
-    fix_standalone_glycans: bool = False,
+    fix_standalone_glycans: bool = True,
     force_output_dir: bool = False,
     compress_large_output_files: bool = False,
 ) -> folding_input.Input | Sequence[ResultsForSeed]:
@@ -875,11 +883,11 @@ def process_fold_input(
       paper. Set this to false if providing custom paired MSA using the unpaired
       MSA field to keep it exactly as is as deduplication against the paired MSA
       could break the manually crafted pairing between MSA sequences.
-    fix_standalone_glycans: If True, standalone glycans are preserved when
-      filter_leaving_atoms is True. This is False by default to match the
-      AlphaFold 3 paper. Note that the model has been trained with the default
-      setting, so setting this to True may cause non-standard behaviour of the
-      model.
+    fix_standalone_glycans: If True (IntelliFold default), leaving atoms
+      (such as O1) on unbonded standalone glycan ligands are preserved when
+      filter_leaving_atoms is True. Set to False to match legacy AlphaFold 3
+      training/evaluation behaviour, which dropped O1 even on standalone
+      saccharides.
     force_output_dir: If True, do not create a new output directory even if the
       existing one is non-empty. Instead use the existing output directory and
       potentially overwrite existing files. If False, create a new timestamped
