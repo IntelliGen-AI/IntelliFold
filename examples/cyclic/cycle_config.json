@@ -3,9 +3,9 @@
   "policy": "residue_interval_minabs_v2",
   "cycles": [
     {
-      "chain_id": "A",
+      "chain_id": "B",
       "start_residue_index": 1,
-      "end_residue_index": 8
+      "end_residue_index": 16
     }
   ]
 }

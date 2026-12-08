@@ -122,7 +122,7 @@ IntelliFold-v2 weights (plus optional `--atomize-bonded-residues` to expand expl
 endpoints into per-atom tokens). See [`docs/cyclic_peptides.md`](docs/cyclic_peptides.md):
 
 ```bash
-intellifold predict fold_input.json --cyclic \
+intellifold predict examples/cyclic/9cdz_mdm2_cyclic_peptide.json --cyclic \
     --model-dir=model_v2 --output-dir results -- --norun_data_pipeline
 ```
 

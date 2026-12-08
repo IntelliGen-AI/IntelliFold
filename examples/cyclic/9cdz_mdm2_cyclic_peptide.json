@@ -1,0 +1,29 @@
+{
+  "name": "9cdz_mdm2_cyclic_peptide",
+  "dialect": "alphafold3",
+  "version": 1,
+  "modelSeeds": [1],
+  "sequences": [
+    {
+      "protein": {
+        "id": "A",
+        "sequence": "QIPASEQETLVRPKPLLLKLLKSVGAQKDTYTMKEVLFYLGQYIMTKRLYDAAQQHIVYCSNDLLGDLFGVPSFSVKEHRKIYTMIYRNLVVVNQQESSDSGTSVSEN",
+        "unpairedMsa": ">query\nQIPASEQETLVRPKPLLLKLLKSVGAQKDTYTMKEVLFYLGQYIMTKRLYDAAQQHIVYCSNDLLGDLFGVPSFSVKEHRKIYTMIYRNLVVVNQQESSDSGTSVSEN\n",
+        "pairedMsa": "",
+        "templates": []
+      }
+    },
+    {
+      "protein": {
+        "id": "B",
+        "sequence": "GLIDGTEGTDFESMWR",
+        "unpairedMsa": ">query\nGLIDGTEGTDFESMWR\n",
+        "pairedMsa": "",
+        "templates": []
+      }
+    }
+  ],
+  "bondedAtomPairs": [
+    [["B", 1, "N"], ["B", 16, "C"]]
+  ]
+}
