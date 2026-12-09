@@ -224,7 +224,6 @@ class CyclicBondsAndChemistryTests(unittest.TestCase):
     })
     # Valid 1..8 on A -> asym_id 1.
     cyclic_bonds.verify_token_features(
-        None,
         {'A': 1, 'R': 2},
         np.array([*range(1, 9), 1, 2, 0]),
         np.array([1] * 8 + [2, 2, 0]),
@@ -232,7 +231,6 @@ class CyclicBondsAndChemistryTests(unittest.TestCase):
     # Wrong chain_id -> asym_id mapping caught.
     with self.assertRaisesRegex(ValueError, 'resolved to asym_id'):
       cyclic_bonds.verify_token_features(
-          None,
           {'A': 2, 'R': 1},
           np.array([*range(1, 9), 1, 2, 0]),
           np.array([2] * 8 + [1, 1, 0]),
@@ -240,7 +238,6 @@ class CyclicBondsAndChemistryTests(unittest.TestCase):
     # Missing end residue 8 caught.
     with self.assertRaisesRegex(ValueError, 'does not match present 1-based'):
       cyclic_bonds.verify_token_features(
-          None,
           {'A': 1},
           np.array([*range(1, 8), 0]),
           np.array([1] * 7 + [0]),

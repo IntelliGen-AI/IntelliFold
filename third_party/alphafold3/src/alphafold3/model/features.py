@@ -20,10 +20,12 @@
 # ----------------------------------------------------------------------------
 # NOTICE OF MODIFICATION (Apache-2.0 sec. 4(b))
 # Modified by IntelliGen-AI in 2026. Changes vs. AlphaFold 3 v3.0.3:
-#   * add opt-in polymer-polymer bond token endpoint resolution
-#     (`cyclic_bonds.token_endpoint_names`) and optional full-residue atomization
-#     at explicit protein bond endpoints (`bond_atomization.*`). Both are off by
-#     default and leave standard AlphaFold 3 / IntelliFold behaviour unchanged.
+#   * add opt-in cyclic TokenFeatures cross-validation
+#     (`cyclic_bonds.verify_token_features`), polymer-polymer bond token
+#     endpoint resolution (`cyclic_bonds.token_endpoint_names`), and optional
+#     full-residue atomization at explicit protein bond endpoints
+#     (`bond_atomization.*`). All are off by default and leave standard
+#     AlphaFold 3 / IntelliFold behaviour unchanged.
 # ----------------------------------------------------------------------------
 
 """Data-side of the input features processing."""
@@ -981,7 +983,7 @@ class TokenFeatures:
     asym_id = np.array([m[c] for c in all_tokens.chain_id], dtype=np.int32)
 
     from alphafold3.model.pipeline import cyclic_bonds
-    cyclic_bonds.verify_token_features(all_tokens, m, residue_index, asym_id)
+    cyclic_bonds.verify_token_features(m, residue_index, asym_id)
 
     m = dict(zip(chains.chain_id, chains.entity_id))
     entity_id = np.array([m[c] for c in all_tokens.chain_id], dtype=np.int32)

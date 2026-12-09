@@ -26,7 +26,6 @@ CYCLE_ENV_NAME = 'INTFOLD_CYCLIC_CONFIG_JSON'
 ATOMIZE_ENV_NAME = 'INTFOLD_ATOMIZE_RESIDUES_JSON'
 
 _POLYMER_KINDS = frozenset({'protein', 'rna', 'dna'})
-_WATER_CCDS = frozenset({'HOH', 'DOD'})
 
 _DISALLOWED_AF3_FLAGS = frozenset({
     'input_dir',
@@ -56,18 +55,13 @@ def _str_id_to_int_id(str_id: str) -> int:
   return out
 
 
-def _is_water_only_ligand(entity: dict) -> bool:
-  ccds = entity.get('ccdCodes')
-  return isinstance(ccds, list) and bool(ccds) and all(
-      c in _WATER_CCDS for c in ccds
-  )
-
-
 def parse_input_chains(fold_input: dict) -> tuple[list[dict], dict[str, dict]]:
-  """Return surviving chains sorted in AF3 post-cleaning reverse-spreadsheet order.
+  """Return input chains sorted in AF3 post-cleaning reverse-spreadsheet order.
 
-  Matches `structure_cleaning.clean_structure` (`struc.with_sorted_chains`,
-  `filter_waters=True`) so 1-based `asym_id` aligns with `TokenFeatures.asym_id`.
+  Matches `folding_input.Input.to_structure` + `structure_cleaning.clean_structure`
+  (`struc.with_sorted_chains`), where every JSON `ligand` entry (including
+  `HOH`/`DOD`) is assigned `non-polymer` or `branched` and survives cleaning, so
+  1-based `asym_id` aligns with `TokenFeatures.asym_id`.
   """
   if not isinstance(fold_input, dict) or not isinstance(
       fold_input.get('sequences'), list
@@ -95,18 +89,16 @@ def parse_input_chains(fold_input: dict) -> tuple[list[dict], dict[str, dict]]:
       if not isinstance(seq, str) or not seq:
         raise ValueError(f'{kind} chain requires a non-empty sequence.')
       seq_len = len(seq)
-    is_water = kind == 'ligand' and _is_water_only_ligand(entity)
     for cid in ids:
       _str_id_to_int_id(cid)
       if cid in seen:
         raise ValueError(f'duplicate chain ID in AF3 input JSON: {cid!r}.')
       seen.add(cid)
-      if not is_water:
-        raw_chains.append({
-            'chain_id': cid,
-            'kind': kind,
-            'seq_len': seq_len,
-        })
+      raw_chains.append({
+          'chain_id': cid,
+          'kind': kind,
+          'seq_len': seq_len,
+      })
   sorted_chains = sorted(
       raw_chains, key=lambda item: _str_id_to_int_id(item['chain_id'])
   )

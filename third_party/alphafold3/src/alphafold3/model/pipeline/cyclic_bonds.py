@@ -156,7 +156,7 @@ def token_endpoint_names(all_tokens, bond_layout, renamed):
   return result
 
 
-def verify_token_features(all_tokens, chain_to_asym_id, residue_index, asym_id):
+def verify_token_features(chain_to_asym_id, residue_index, asym_id):
   """Cross-check active cycle intervals against actual TokenFeatures tensors."""
   config = active_cycle_config()
   if config is None:

@@ -98,7 +98,7 @@ class CyclicCliTests(unittest.TestCase):
         [{'chain_id': 'A', 'asym_id': 1, 'start_residue_index': 1, 'end_residue_index': 8}],
     )
 
-  def test_auto_cyclic_skips_adjacent_backbone_bonds_and_handles_water_and_multi_char_ids(self):
+  def test_auto_cyclic_skips_adjacent_backbone_bonds_and_retains_hoh_ligand_order(self):
     data = {
         'sequences': [
             {'ligand': {'id': 'W', 'ccdCodes': ['HOH']}},
@@ -106,8 +106,9 @@ class CyclicCliTests(unittest.TestCase):
             {'protein': {'id': 'BA', 'sequence': 'A' * 9}},
         ],
         'bondedAtomPairs': [
-            # BA sorts before AB in reverse-spreadsheet order (BA=28 < AB=53),
-            # and water chain W is filtered out by clean_structure -> BA is asym_id=1.
+            # In AF3 JSON inputs, ligand HOH gets chain_type='non-polymer' and
+            # survives clean_structure, so reverse-spreadsheet order is
+            # ['W', 'BA', 'AB'] (W=23, BA=28, AB=53) -> W=1, BA=2, AB=3.
             [['BA', 1, 'N'], ['BA', 8, 'C40']],
             # Adjacent linear links (|r1 - r2| == 1) are skipped when deriving cycles.
             [['BA', 4, 'C'], ['BA', 5, 'NAB']],
@@ -119,7 +120,7 @@ class CyclicCliTests(unittest.TestCase):
     resolved = json.loads(os.environ[cyclic.CYCLE_ENV_NAME])
     self.assertEqual(
         resolved['cycles'],
-        [{'chain_id': 'BA', 'asym_id': 1, 'start_residue_index': 1, 'end_residue_index': 8}],
+        [{'chain_id': 'BA', 'asym_id': 2, 'start_residue_index': 1, 'end_residue_index': 8}],
     )
 
   def test_auto_cyclic_cross_chain_only_uses_cross_chain_policy(self):

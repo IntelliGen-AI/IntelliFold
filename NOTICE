@@ -10,8 +10,9 @@ Apache License, Version 2.0.
     headers and the repository's LICENSE/OUTPUT_TERMS/WEIGHTS_TERMS files retained.
     The bundled src/alphafold3/test_data/ fixtures were omitted. Files modified by
     IntelliGen-AI, 2026:
-      - src/alphafold3/model/features.py: opt-in polymer-polymer bond endpoint
-        resolution and optional bonded-residue atomization (off by default);
+      - src/alphafold3/model/features.py: opt-in cyclic TokenFeatures
+        cross-validation, polymer-polymer bond endpoint resolution, and
+        optional bonded-residue atomization (off by default);
       - src/alphafold3/model/network/atom_cross_attention.py: optional
         queries-layout gather of the keys' ref_space_uid (off by default; see the
         modification notice in the file header);

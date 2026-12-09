@@ -58,9 +58,8 @@ pip install .
      JSON (e.g. `"A"`). The CLI resolves it to AlphaFold 3's post-cleaning
      integer `asym_id` automatically.
    - `asym_id` (optional alternative to `chain_id`): 1-based integer chain ID
-     **after** `clean_structure` sorts surviving non-water chains in
-     reverse-spreadsheet mmCIF order (`A < B < ... < Z < AA < BA ...`,
-     *not* JSON input order).
+     **after** `clean_structure` sorts all input chains in reverse-spreadsheet
+     mmCIF order (`A < B < ... < Z < AA < BA ...`, *not* JSON input order).
    - `start_residue_index`, `end_residue_index`: **1-based** residue indices
      (`1 <= start < end <= chain_length`), matching `bondedAtomPairs` and
      `TokenFeatures.residue_index` (where `0` is padding).
