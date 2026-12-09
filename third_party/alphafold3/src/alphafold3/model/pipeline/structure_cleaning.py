@@ -16,6 +16,15 @@
 # out at https://github.com/google-deepmind/alphafold3. You may only use these
 # if received directly from Google. Use is subject to terms of use available at
 # https://github.com/google-deepmind/alphafold3/blob/main/WEIGHTS_TERMS_OF_USE.md
+#
+# ----------------------------------------------------------------------------
+# NOTICE OF MODIFICATION (Apache-2.0 sec. 4(b))
+# Modified by IntelliGen-AI in 2026. Changes vs. AlphaFold 3 v3.0.3:
+#   * in `create_empty_output_struc_and_layout`, clear consumed N/C terminal
+#     flags on residues joined by explicit peptide C-N bonds when polymer-polymer
+#     bond retention is enabled (`cyclic_bonds.retain_polymer_bonds()`).
+#     Off by default.
+# ----------------------------------------------------------------------------
 
 """Prepare PDB structure for training or inference."""
 
@@ -305,6 +314,11 @@ def create_empty_output_struc_and_layout(
   residues = atom_layout.residues_from_structure(
       struc, include_missing_residues=True
   )
+
+  from alphafold3.model.pipeline import bond_chemistry
+  from alphafold3.model.pipeline import cyclic_bonds
+  if cyclic_bonds.retain_polymer_bonds():
+    residues = bond_chemistry.linked_termini(residues, struc)
 
   flat_output_layout = atom_layout.make_flat_atom_layout(
       residues,

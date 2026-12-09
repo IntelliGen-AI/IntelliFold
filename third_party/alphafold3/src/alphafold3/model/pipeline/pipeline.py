@@ -16,6 +16,16 @@
 # out at https://github.com/google-deepmind/alphafold3. You may only use these
 # if received directly from Google. Use is subject to terms of use available at
 # https://github.com/google-deepmind/alphafold3/blob/main/WEIGHTS_TERMS_OF_USE.md
+#
+# ----------------------------------------------------------------------------
+# NOTICE OF MODIFICATION (Apache-2.0 sec. 4(b))
+# Modified by IntelliGen-AI in 2026. Changes vs. AlphaFold 3 v3.0.3:
+#   * in `WholePdbPipeline.process_item`, optionally retain explicit
+#     polymer-polymer covalent bonds when cyclic or bonded-residue atomization
+#     mode is enabled (`cyclic_bonds.retain_polymer_bonds()`), and optionally
+#     add canonical adjacent backbone C-N edges around atomized bond endpoints
+#     (`bond_atomization.add_adjacent_backbone_bonds`). Both are off by default.
+# ----------------------------------------------------------------------------
 
 """The main featurizer."""
 
@@ -184,6 +194,10 @@ class WholePdbPipeline:
     logging_name = f'{struct.name}, random_seed={random_seed}'
     logging.info('Processing %s', logging_name)
 
+    from alphafold3.model.pipeline import bond_atomization
+    from alphafold3.model.pipeline import cyclic_bonds
+    retain_pp_bonds = cyclic_bonds.retain_polymer_bonds()
+
     # Clean structure.
     cleaned_struc = structure_cleaning.clean_structure(
         struct,
@@ -195,7 +209,7 @@ class WholePdbPipeline:
         filter_leaving_atoms=self._config.drop_ligand_leaving_atoms,
         only_glycan_ligands_for_leaving_atoms=True,
         covalent_bonds_only=True,
-        remove_polymer_polymer_bonds=True,
+        remove_polymer_polymer_bonds=not retain_pp_bonds,
         remove_bad_bonds=True,
         fix_standalone_glycans=self._config.fix_standalone_glycans,
     )
@@ -218,6 +232,13 @@ class WholePdbPipeline:
     if polymer_ligand_bonds and not polymer_ligand_bonds.atom_name.size:
       polymer_ligand_bonds = None
 
+    if retain_pp_bonds:
+      pp_bonds = cyclic_bonds.polymer_bonds(cleaned_struc)
+      if pp_bonds is not None:
+        polymer_ligand_bonds = cyclic_bonds.append_bonds(
+            polymer_ligand_bonds, pp_bonds
+        )
+
     # Create the flat output AtomLayout
     empty_output_struc, flat_output_layout = (
         structure_cleaning.create_empty_output_struc_and_layout(
@@ -227,6 +248,14 @@ class WholePdbPipeline:
             ligand_ligand_bonds=ligand_ligand_bonds,
             drop_ligand_leaving_atoms=self._config.drop_ligand_leaving_atoms,
             fix_standalone_glycans=self._config.fix_standalone_glycans,
+        )
+    )
+
+    # When bonded-residue atomization is enabled, add canonical source-adjacent
+    # backbone edges whose atoms already exist. No-op when disabled.
+    polymer_ligand_bonds, empty_output_struc = (
+        bond_atomization.add_adjacent_backbone_bonds(
+            polymer_ligand_bonds, flat_output_layout, empty_output_struc
         )
     )
 
