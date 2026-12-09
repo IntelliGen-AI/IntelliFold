@@ -83,6 +83,20 @@ def _build_parser() -> argparse.ArgumentParser:
   )
   pred.add_argument('input', metavar='INPUT',
                     help='an AF3 fold-input JSON file, OR a directory of JSON files (batch)')
+  pred.add_argument('--cyclic', action='store_true', default=False,
+                    help='optional: enable cyclic RPE and explicit polymer-polymer bond '
+                         'handling by auto-deriving 1-based intra-chain cycles from '
+                         'bondedAtomPairs (one input JSON per process; see '
+                         'docs/cyclic_peptides.md)')
+  pred.add_argument('--cyclic-config', default=None,
+                    help='optional explicit declared_cycles_v2 JSON (1-based residue '
+                         'indices, with string chain_id or post-cleaning asym_id) for '
+                         'cyclic RPE and explicit polymer-polymer bond handling '
+                         '(one input JSON per process; see docs/cyclic_peptides.md)')
+  pred.add_argument('--atomize-bonded-residues', action='store_true', default=False,
+                    help='optional: expand protein residues at explicit bondedAtomPairs '
+                         'endpoints into per-atom tokens with adjacent backbone bonds '
+                         '(off by default; one input JSON per process)')
   pred.add_argument('--model-dir', default='model_v2',
                     help='directory for the IntelliFold-v2 weights '
                          '(intellifold_v2.bin.zst + intellifold_v2_fourier.npz). On first use it is '
@@ -141,6 +155,12 @@ def _require_engine() -> None:
 
 def _run_predict(args, af3_extra) -> int:
   _require_engine()  # fail fast (before any download) if alphafold3 is missing
+
+  from intellifold import cyclic
+  try:
+    cyclic.configure(args, af3_extra)
+  except ValueError as exc:
+    sys.exit(f'error: {exc}')
 
   # Auto-bootstrap the IntelliFold-v2 weights: on first use, download the
   # pre-converted intellifold_v2.bin.zst + intellifold_v2_fourier.npz from Hugging
