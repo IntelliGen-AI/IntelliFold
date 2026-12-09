@@ -28,9 +28,14 @@
 #   * add a `--work_queue_dir` flag: an optional local work queue so one worker
 #     per GPU can divide an --input_dir across this machine's GPUs with no overlap
 #     and resume (see `intellifold.parallel`). Off unless the flag is set;
-#   * change the default --flash_attention_implementation from 'triton' to 'cudnn'.
-# The patches are no-ops unless INTFOLD_FOURIER / INTFOLD_FULLFAT are set, so the
-# unpatched AlphaFold 3 behaviour is preserved. Upstream: google-deepmind/alphafold3.
+#   * change the default --flash_attention_implementation from 'triton' to 'cudnn';
+#   * change the default `--fix_standalone_glycans` (and `predict_structure` /
+#     `process_fold_input` keyword defaults) from `False` to `True` so unbonded
+#     saccharides retain `O1` by default (pass `--nofix_standalone_glycans` for
+#     legacy AlphaFold 3 behaviour), and warn if an older `alphafold3` ignores it.
+# The model patches are no-ops unless INTFOLD_FOURIER / INTFOLD_FULLFAT are set,
+# and CLI default overrides can be reverted via flags. Upstream:
+# google-deepmind/alphafold3.
 # ----------------------------------------------------------------------------
 
 """AlphaFold 3 structure prediction script.

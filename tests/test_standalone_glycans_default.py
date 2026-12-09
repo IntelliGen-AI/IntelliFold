@@ -58,8 +58,10 @@ class TestStandaloneGlycansDefault(unittest.TestCase):
     try:
       from alphafold3.constants import mmcif_names
       from alphafold3.model.atom_layout import atom_layout
-    except ImportError:
-      self.skipTest('alphafold3 engine not installed in this environment')
+    except (ImportError, FileNotFoundError):
+      self.skipTest(
+          'alphafold3 engine or built CCD data not available in this environment'
+      )
 
     # Standalone saccharides (both linking and non-linking) keep O1 with fix=True
     for ccd in ('BGC', 'BOG'):

@@ -29,7 +29,8 @@ Apache License, Version 2.0.
   * intellifold/run_jax_inference.py is a MODIFIED copy of AlphaFold 3's
     run_alphafold.py (Copyright 2024 DeepMind Technologies Limited; Apache-2.0).
     Modifications by IntelliGen-AI, 2026 -- see the modification notice in the
-    file header. The modifications are env-gated and preserve unpatched behaviour.
+    file header (env-gated model patches plus CLI default overrides such as
+    --flash_attention_implementation=cudnn and --fix_standalone_glycans=true).
 
 This repository vendors and targets the Apache-2.0 release of AlphaFold 3 (v3.0.3).
 It does NOT use, include, or depend on the earlier v3.0.1/v3.0.2 releases, which
