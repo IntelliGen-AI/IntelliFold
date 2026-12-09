@@ -126,9 +126,17 @@ intellifold predict examples/cyclic/9cdu_rhombotarget_cyclic_peptide.json --cycl
     --model-dir=model_v2 --output-dir results -- --norun_data_pipeline
 ```
 
+**Standalone saccharide ligands (`O1` preserved by default)** — AlphaFold 3's original featurisation
+dropped the `O1` leaving atom on saccharide CCDs even when the ligand was unbonded (affecting
+standalone monosaccharides and glycosides such as `BGC`, `MAN`, `BOG`, `MMA`, and `G16`). IntelliFold
+enables `--fix_standalone_glycans=true` by default so unbonded saccharides retain their complete
+heavy-atom graph (with no effect on non-glycan or covalently linked targets; requires the vendored
+`third_party/alphafold3` engine). Pass `-- --nofix_standalone_glycans` to reproduce legacy AlphaFold 3
+behaviour.
+
 **`--` passes everything after it straight through to AlphaFold 3** (its own flags) — e.g.
-`--norun_data_pipeline`, `--db_dir=/path/to/databases`, `--num_diffusion_samples=5`, `--steering`. Set
-`HF_ENDPOINT` (e.g. `hf-mirror.com`) for a download mirror.
+`--norun_data_pipeline`, `--db_dir=/path/to/databases`, `--num_diffusion_samples=5`, `--steering`,
+`--nofix_standalone_glycans`. Set `HF_ENDPOINT` (e.g. `hf-mirror.com`) for a download mirror.
 
 ### How the IntelliFold JAX weights were produced
 
@@ -178,6 +186,7 @@ If you use IntelliFold in your research, please cite our paper:
 - This repository, the implementation of **Inference Data Pipeline**(Data/Feature Processing and MSA generation tasks) referred to [Boltz-1](https://github.com/jwohlwend/boltz), and modify some codes to adapt to the input of our model.
   - The **template pipeline** implementation in the **Inference Data Pipeline** of this repository refers to [Protenix](https://github.com/bytedance/Protenix), with additional adjustments and modifications to fit our model.
 - The optional **diffusion steering** (physical guidance) feature adapts the inference-time potential set from [Boltz](https://github.com/jwohlwend/boltz), reimplemented for the AlphaFold 3 JAX sampler.
+- Thanks to **Azam Hussain** ([Tamarind Bio](https://tamarind.bio), `azam@tamarind.bio`) for identifying, diagnosing, and validating the standalone saccharide missing-`O1` issue on IntelliFold.
 
 
 
